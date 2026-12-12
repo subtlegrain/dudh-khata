@@ -198,3 +198,27 @@ fieldset.bsdate legend { font-weight: 700; padding: 0 0 6px; }
 .toggle input { width: 28px; height: 28px; accent-color: var(--green); flex: none; }
 .row .field { min-width: 0; }
 .row .field input { width: 100%; }
+
+/* hisab */
+.owe { border-color: var(--green); background: #fff; gap: 6px; }
+.owe-label { font-weight: 700; color: var(--green); }
+.owe-amt { font-size: 2.6rem; line-height: 1.1; letter-spacing: -.01em; }
+.owe-row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.miss { color: var(--red); font-weight: 700; }
+.paidline { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.paidline strong { font-size: 1.3rem; }
+.paidline.big strong { font-size: 1.8rem; }
+.diff { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 1.4rem; border-radius: 12px; padding: 10px 12px; text-align: center; }
+.diff svg { width: 26px; height: 26px; }
+.diff.short { background: var(--red); color: #fff; }
+.diff.over { background: var(--sun-soft); color: var(--ink); border: 2px solid var(--sun); }
+.diff.ok { background: var(--green-soft); color: var(--green); }
+.iconhead { display: flex; align-items: center; gap: 8px; }
+.iconhead svg { width: 24px; height: 24px; }
+.feedform { display: flex; flex-direction: column; gap: 10px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.hint.row { text-align: left; }
+.hint.row .btn { flex: none; }
+.mini { text-align: left; border-color: var(--line); width: 100%; font: inherit; color: inherit; gap: 4px; }
+.mini-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 1.2rem; }
+.mini-amt { color: var(--green); }
+.net .paidline:first-child { border-top: 0; padding-top: 0; }
