@@ -1,0 +1,31 @@
+{
+  "name": "dudh-khata",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "दूध खाता: log each milking; know what the dairy owes you before they tell you.",
+  "scripts": {
+    "dev": "vite --port 4182",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4182 --strictPort",
+    "test": "vitest run --pool=forks --maxWorkers=1",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans-devanagari": "5.3.2",
+    "idb": "8.0.4",
+    "lz-string": "1.5.0",
+    "nepali-date-converter": "3.4.2",
+    "preact": "11.3.0",
+    "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "@types/qrcode": "1.5.6",
+    "puppeteer-core": "25.19.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vite-plugin-pwa": "2.0.0",
+    "vitest": "5.1.2"
+  }
+}
