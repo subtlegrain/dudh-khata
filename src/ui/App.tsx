@@ -9,6 +9,8 @@ import { applyDocPrefs, loadBig, loadLang, saveBig, saveLang } from './prefs';
 import { init, useData } from './store';
 import { Today } from './Today';
 import { Month } from './Month';
+import { Rates } from './Rates';
+import { Hisab, PeriodMini } from './Hisab';
 import { ToastHost } from './Toast';
 import { useNow } from './useNow';
 
@@ -30,6 +32,7 @@ export function App() {
   applyDocPrefs(lang, big);
   const ctx = useMemo(() => ({ lang, t: (k: Parameters<typeof translate>[1], v?: Record<string, string | number>) => translate(lang, k, v) }), [lang]);
   const t = ctx.t;
+  const go = (x: Tab) => { setTab(x); window.scrollTo(0, 0); };
 
   const nav: [Tab, () => preact.JSX.Element, Parameters<typeof translate>[1]][] = [
     ['today', IconToday, 'navToday'],
@@ -48,8 +51,10 @@ export function App() {
         </header>
         <main class="page" id="main" data-ready={ready ? '1' : '0'}>
           {!persistent && <p class="warn" role="alert">{t('storageWarn')}</p>}
-          {ready && tab === 'today' && <Today date={date} setDate={setDate} today={today} nowShift={nowShift} />}
+          {ready && tab === 'today' && <Today date={date} setDate={setDate} today={today} nowShift={nowShift}><PeriodMini today={today} nowShift={nowShift} onOpen={() => go('hisab')} /></Today>}
           {ready && tab === 'month' && <Month today={today} nowShift={nowShift} openDay={(d) => { setDate(d); setTab('today'); window.scrollTo(0, 0); }} />}
+          {ready && tab === 'hisab' && <Hisab today={today} nowShift={nowShift} goRates={() => go('rates')} />}
+          {ready && tab === 'rates' && <Rates today={today} />}
         </main>
         <ToastHost />
         <nav class="nav">
