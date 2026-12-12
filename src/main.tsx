@@ -1,7 +1,7 @@
+import '@fontsource/noto-sans-devanagari/devanagari-400.css';
+import '@fontsource/noto-sans-devanagari/devanagari-700.css';
+import './ui/styles.css';
 import { render } from 'preact';
-
-function App() {
-  return <main>दूध खाता</main>;
-}
+import { App } from './ui/App';
 
 render(<App />, document.getElementById('app')!);
