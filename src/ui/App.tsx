@@ -11,6 +11,7 @@ import { Today } from './Today';
 import { Month } from './Month';
 import { Rates } from './Rates';
 import { Hisab, PeriodMini } from './Hisab';
+import { ShareButton } from './Share';
 import { ToastHost } from './Toast';
 import { useNow } from './useNow';
 
@@ -53,7 +54,7 @@ export function App() {
           {!persistent && <p class="warn" role="alert">{t('storageWarn')}</p>}
           {ready && tab === 'today' && <Today date={date} setDate={setDate} today={today} nowShift={nowShift}><PeriodMini today={today} nowShift={nowShift} onOpen={() => go('hisab')} /></Today>}
           {ready && tab === 'month' && <Month today={today} nowShift={nowShift} openDay={(d) => { setDate(d); setTab('today'); window.scrollTo(0, 0); }} />}
-          {ready && tab === 'hisab' && <Hisab today={today} nowShift={nowShift} goRates={() => go('rates')} />}
+          {ready && tab === 'hisab' && <Hisab today={today} nowShift={nowShift} goRates={() => go('rates')} shareSlot={(p) => <ShareButton period={p} today={today} nowShift={nowShift} />} />}
           {ready && tab === 'rates' && <Rates today={today} />}
         </main>
         <ToastHost />
