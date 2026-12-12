@@ -222,3 +222,4 @@ fieldset.bsdate legend { font-weight: 700; padding: 0 0 6px; }
 .mini-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 1.2rem; }
 .mini-amt { color: var(--green); }
 .net .paidline:first-child { border-top: 0; padding-top: 0; }
+.qr { width: 240px; align-self: center; image-rendering: pixelated; }
