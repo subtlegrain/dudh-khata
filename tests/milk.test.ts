@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoShift, indexEntries, lastSameShift, rangeTotals, slotStatus, stepDown, stepUp } from '../src/core/milk';
+import { looksTooBig, autoShift, indexEntries, lastSameShift, rangeTotals, slotStatus, stepDown, stepUp } from '../src/core/milk';
 import type { Entry } from '../src/core/types';
 
 const e = (date: string, shift: 'am' | 'pm', ml: number): Entry => ({ date, shift, ml, updatedAt: 0 });
@@ -18,6 +18,20 @@ describe('milk log', () => {
     expect(stepDown(6300)).toBe(6000);
     expect(stepDown(6500)).toBe(6000);
     expect(stepDown(0)).toBe(0);
+  });
+  it('steps by 0.1 L too, clamped to 0..100 L', () => {
+    expect(stepUp(6500, 100)).toBe(6600);
+    expect(stepUp(6550, 100)).toBe(6600);
+    expect(stepDown(6550, 100)).toBe(6500);
+    expect(stepDown(50, 100)).toBe(0);
+    expect(stepUp(100_000, 100)).toBe(100_000);
+  });
+  it('flags a value over twice the last same-shift milking', () => {
+    expect(looksTooBig(65000, 6500)).toBe(true);
+    expect(looksTooBig(13000, 6500)).toBe(false);
+    expect(looksTooBig(13500, 6500)).toBe(true);
+    expect(looksTooBig(65000, undefined)).toBe(false);
+    expect(looksTooBig(5000, 0)).toBe(false);
   });
   it('prefills from the last same-shift milking', () => {
     const list = [e('2025-01-01', 'am', 6000), e('2025-01-02', 'am', 6500), e('2025-01-02', 'pm', 5000)];

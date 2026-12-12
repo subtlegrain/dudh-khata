@@ -59,7 +59,7 @@ export function Backup({ today }: { today: string }) {
   };
 
   return (
-    <div class="card">
+    <div class="card" id="backup">
       <h2>{t('backupTitle')}</h2>
       <p class="muted small">{t('backupIntro')}</p>
       <div class="stack">

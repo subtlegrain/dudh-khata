@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { addDays } from '../core/bs';
-import { digits, formatLitres, formatTenths, parseNumber, toLatinDigits } from '../core/format';
-import { entryKey, indexEntries, lastSameShift, MAX_ML, stepDown, stepUp } from '../core/milk';
+import { digits, formatLitres, formatTenths, parseDecimal, toLatinDigits } from '../core/format';
+import { entryKey, indexEntries, lastSameShift, looksTooBig, MAX_ML, stepDown, stepUp } from '../core/milk';
 import type { Entry, Shift } from '../core/types';
 import { useLang } from './ctx';
 import { dayLabel } from './dates';
-import { IconCheck, IconLeft, IconMinus, IconMoon, IconPlus, IconRight, IconSun, IconTrash } from './icons';
+import { IconCheck, IconLeft, IconMinus, IconMoon, IconPlus, IconRight, IconSun } from './icons';
 import { removeEntry, saveEntry, useData } from './store';
 import { toast } from './Toast';
 import type { ComponentChildren } from 'preact';
@@ -47,40 +47,48 @@ export function Today({ date, setDate, today, nowShift, children }: Props) {
   const [fat, setFat] = useState('');
   const [snf, setSnf] = useState('');
   const [error, setError] = useState('');
+  const [confirmBig, setConfirmBig] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const tenthsToDraft = (v: number | null | undefined) => (v != null ? String(v / 10) : '');
 
   useEffect(() => {
     const base = existing ?? prev;
     setDraft(mlToDraft(base?.ml ?? 0));
-    setFat(existing?.fat != null ? String(existing.fat / 10) : '');
-    setSnf(existing?.snf != null ? String(existing.snf / 10) : '');
+    // The slip's fat/SNF changes little day to day, so prefill it like the litres.
+    setFat(tenthsToDraft(base?.fat));
+    setSnf(tenthsToDraft(base?.snf));
     setError('');
+    setConfirmBig(false);
+    setConfirmDel(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, shift, existing?.updatedAt, data.entries.length === 0]);
 
-  const ml = Math.round(parseNumber(draft) * 1000);
+  const ml = Math.round(parseDecimal(draft) * 1000);
   const valid = Number.isFinite(ml) && ml >= 0 && ml <= MAX_ML;
   const shiftName = t(shift);
   const neverLogged = data.entries.length === 0;
-
-  const bump = (up: boolean) => {
-    const cur = valid ? ml : 0;
-    setDraft(mlToDraft(up ? stepUp(cur) : stepDown(cur)));
-    setError('');
-  };
+  const fatSnf = data.settings.fatSnf;
 
   const pct = (s: string): number | null | undefined => {
     if (!s.trim()) return null;
-    const n = parseNumber(s);
+    const n = parseDecimal(s);
     if (!Number.isFinite(n) || n < 0 || n > 20) return undefined;
     return Math.round(n * 10);
   };
 
-  const onSave = (ev: Event) => {
-    ev.preventDefault();
-    if (!valid) { setError(t('invalidLitres')); return; }
-    if (date > today) { setError(t('future')); return; }
+  // Saved and untouched: show a calm confirmation instead of the big button.
+  const unchanged = !!existing && valid && ml === existing.ml
+    && (!fatSnf || (pct(fat) === (existing.fat ?? null) && pct(snf) === (existing.snf ?? null)));
+
+  const edit = (v: string) => { setDraft(v); setError(''); setConfirmBig(false); };
+  const bump = (up: boolean, step: number) => {
+    const cur = valid ? ml : 0;
+    edit(mlToDraft(up ? stepUp(cur, step) : stepDown(cur, step)));
+  };
+
+  const commit = () => {
     let f: number | null = null, s: number | null = null;
-    if (data.settings.fatSnf) {
+    if (fatSnf) {
       const pf = pct(fat), ps = pct(snf);
       if (pf === undefined || ps === undefined) { setError(t('invalidPercent')); return; }
       f = pf; s = ps;
@@ -89,7 +97,16 @@ export function Today({ date, setDate, today, nowShift, children }: Props) {
     }
     const e: Entry = { date, shift, ml, fat: f, snf: s, updatedAt: Date.now() };
     saveEntry(e);
+    setConfirmBig(false);
     toast(t('savedToast', { shift: shiftName, litres: formatLitres(ml, lang) }));
+  };
+
+  const onSave = (ev: Event) => {
+    ev.preventDefault();
+    if (!valid) { setError(t('invalidLitres')); return; }
+    if (date > today) { setError(t('future')); return; }
+    if (!confirmBig && looksTooBig(ml, prev?.ml)) { setConfirmBig(true); return; }
+    commit();
   };
 
   const shiftBtn = (s: Shift) => {
@@ -101,6 +118,13 @@ export function Today({ date, setDate, today, nowShift, children }: Props) {
       </button>
     );
   };
+
+  const state = unchanged ? 'saved' : existing ? 'edited' : 'unsaved';
+  const step = (up: boolean, n: number, label: string, cls: string) => (
+    <button type="button" class={cls} aria-label={`${t(up ? 'more' : 'less')} ${label}`} onClick={() => bump(up, n)} data-step={`${up ? '+' : '-'}${n}`}>
+      {up ? <IconPlus /> : <IconMinus />}<span>{label}</span>
+    </button>
+  );
 
   return (
     <>
@@ -119,49 +143,68 @@ export function Today({ date, setDate, today, nowShift, children }: Props) {
       <form class={`card milk ${shift}`} onSubmit={onSave}>
         <label class="milklabel" for="litres">{t(shift === 'am' ? 'amMilk' : 'pmMilk')}: {t('litresLabel')}</label>
         <div class="stepper">
-          <button type="button" class="stepbtn" aria-label={t('less')} onClick={() => bump(false)}><IconMinus /><span>{digits('0.5', lang)}</span></button>
-          <div class="litres">
+          {step(false, 500, digits('0.5', lang), 'stepbtn')}
+          <div class={`litres ${state}`} data-state={state}>
             <input id="litres" inputMode="decimal" autoComplete="off" value={digits(draft, lang)}
               onFocus={(e) => (e.currentTarget as HTMLInputElement).select()}
-              onInput={(e) => { setDraft(toLatinDigits((e.currentTarget as HTMLInputElement).value)); setError(''); }} />
+              onInput={(e) => edit(toLatinDigits((e.currentTarget as HTMLInputElement).value))} />
             <span>{t('litre')}</span>
           </div>
-          <button type="button" class="stepbtn" aria-label={t('more')} onClick={() => bump(true)}><IconPlus /><span>{digits('0.5', lang)}</span></button>
+          {step(true, 500, digits('0.5', lang), 'stepbtn')}
+        </div>
+        <div class="finesteps">
+          {step(false, 100, t('step01'), 'btn quiet')}
+          {step(true, 100, t('step01'), 'btn quiet')}
         </div>
         {prev && !existing && <p class="muted small center">{t('lastSame', { shift: shiftName, litres: formatLitres(prev.ml, lang) })}</p>}
 
-        {data.settings.fatSnf && (
+        {fatSnf && (
           <div class="row">
             <label class="field">{t('fatLabel')}
-              <input inputMode="decimal" value={digits(fat, lang)} placeholder={t('optionalSlip')} onInput={(e) => setFat(toLatinDigits((e.currentTarget as HTMLInputElement).value))} />
+              <input inputMode="decimal" name="fat" value={digits(fat, lang)} placeholder={t('optionalSlip')} onInput={(e) => { setFat(toLatinDigits((e.currentTarget as HTMLInputElement).value)); setError(''); }} />
             </label>
             <label class="field">{t('snfLabel')}
-              <input inputMode="decimal" value={digits(snf, lang)} placeholder={t('optionalSlip')} onInput={(e) => setSnf(toLatinDigits((e.currentTarget as HTMLInputElement).value))} />
+              <input inputMode="decimal" name="snf" value={digits(snf, lang)} placeholder={t('optionalSlip')} onInput={(e) => { setSnf(toLatinDigits((e.currentTarget as HTMLInputElement).value)); setError(''); }} />
             </label>
           </div>
         )}
 
         {error && <p class="err" role="alert">{error}</p>}
-        <button class="btn primary big block" type="submit" data-save>
-          <IconCheck />{t(existing ? 'updateShift' : 'saveShift', { shift: shiftName })}
-        </button>
-        {existing && (
-          <p class="muted small center">
-            {t('saved')}: {formatLitres(existing.ml, lang)} {t('litreShort')}
-            {existing.fat != null && ` · ${t('fatLabel')} ${formatTenths(existing.fat, lang)}`}
-            {existing.snf != null && ` · ${t('snfLabel')} ${formatTenths(existing.snf, lang)}`}
+        {confirmBig ? (
+          <div class="confirm" role="alert" data-confirm-big>
+            <strong>{t('bigConfirm', { litres: formatLitres(ml, lang) })}</strong>
+            <div class="row">
+              <button type="button" class="btn quiet" onClick={() => { setConfirmBig(false); document.getElementById('litres')?.focus(); }}>{t('cancel')}</button>
+              <button type="submit" class="btn primary" data-confirm-yes><IconCheck />{t('confirmYes')}</button>
+            </div>
+          </div>
+        ) : unchanged ? (
+          <p class="savedbanner" role="status" data-saved-banner>
+            <IconCheck />{t('savedToast', { shift: shiftName, litres: formatLitres(existing!.ml, lang) })}
+            {existing!.fat != null && ` · ${t('fatLabel')} ${formatTenths(existing!.fat, lang)}`}
+            {existing!.snf != null && ` · ${t('snfLabel')} ${formatTenths(existing!.snf, lang)}`}
           </p>
+        ) : (
+          <button class="btn primary big block" type="submit" data-save>
+            <IconCheck />{t(existing ? 'updateShift' : 'saveShift', { shift: shiftName })}
+          </button>
         )}
         {neverLogged && <p class="hint">{t('emptyHint')}</p>}
-        {ml === 0 && valid && !neverLogged && <p class="muted small center">{t('zeroHint')}</p>}
+        {ml === 0 && valid && !neverLogged && !unchanged && <p class="muted small center">{t('zeroHint')}</p>}
       </form>
 
       {children}
 
       {existing && (
-        <button class="btn quiet block" onClick={() => { removeEntry(existing); toast(t('deleted')); }}>
-          <IconTrash />{t('deleteEntry')} ({shiftName})
-        </button>
+        <div class="delrow">
+          {!confirmDel
+            ? <button class="linkbtn muted" onClick={() => setConfirmDel(true)} data-del>{t('deleteEntry')} ({shiftName})</button>
+            : <>
+              <span>{t('deleteConfirm')}</span>
+              <button class="btn danger" onClick={() => { removeEntry(existing); setConfirmDel(false); toast(t('deleted')); }} data-del-yes>{t('deleteEntry')}</button>
+              <button class="btn quiet" onClick={() => setConfirmDel(false)}>{t('cancel')}</button>
+            </>}
+        </div>
       )}
     </>
   );

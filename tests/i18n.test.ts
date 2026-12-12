@@ -23,6 +23,19 @@ describe('i18n', () => {
     expect(en.weekdays.split(',')).toHaveLength(7);
   });
   it('fills placeholders', () => {
-    expect(translate('ne', 'saveShift', { shift: 'बिहान' })).toBe('बिहानको दूध राख्नुहोस्');
+    expect(translate('ne', 'saveShift', { shift: 'बिहान' })).toBe('बिहानको दूध टिप्नुहोस्');
+  });
+});
+
+describe('Nepali wording', () => {
+  it('uses टिप्नु for recording milk, भाउ for rate, एसएनएफ in Nepali', () => {
+    expect(ne.saveShift).toBe('{shift}को दूध टिप्नुहोस्');
+    expect(ne.updateShift).toBe('{shift}को दूध सच्याउनुहोस्');
+    expect(ne.navRates).toBe('भाउ');
+    expect(ne.ratesTitle).toBe('डेरीको दूधको भाउ');
+    expect(ne.diffShort).toBe('रु {amt} कम आयो');
+    for (const [k, v] of Object.entries(ne)) expect(v, k).not.toMatch(/SNF/);
+    expect(ne.nextDay).toBe('अर्को दिन');
+    expect(ne.prevDay).toBe('अघिल्लो दिन');
   });
 });

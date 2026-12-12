@@ -11,6 +11,8 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 export async function init() {
+  // Ask the browser not to evict the khata under storage pressure (cheap phones fill up).
+  try { void navigator.storage?.persist?.(); } catch { /* not supported */ }
   data = await db.loadAll();
   ready = true;
   emit();

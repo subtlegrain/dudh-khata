@@ -7,7 +7,6 @@ import puppeteer from 'puppeteer-core';
 const PORT = 4182;
 const URL = `http://localhost:${PORT}/`;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const errors = [];
 let failed = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${msg}`); if (!cond) failed++; };
 
@@ -18,11 +17,11 @@ for (let i = 0; i < 50; i++) {
   await wait(200);
 }
 
-const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--headless=new', '--no-sandbox'] });
-try {
+async function run(W, H, shots) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
-  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
+  await page.setViewport({ width: W, height: H, deviceScaleFactor: 2 });
+  const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
 
@@ -38,7 +37,7 @@ try {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, { timeout: 15000 });
   ok(true, 'service worker active and controlling the page');
 
-  ok((await text('main')).includes('आज कति लिटर दूध दियो?'), 'empty state teaches the first action');
+  ok((await text('main')).includes('आज डेरीमा कति लिटर दूध हाल्नुभयो?'), 'empty state teaches the first action');
   const shift = await page.evaluate(() => new Date().getHours() < 14 ? 'am' : 'pm');
   ok(await page.$eval(`[data-shift=${shift}]`, (b) => b.getAttribute('aria-pressed') === 'true'), `card picked from the clock (${shift})`);
 
@@ -46,11 +45,16 @@ try {
   await type('#litres', '६.५');
   await click('[data-save]');
   ok((await text(`[data-shift=${shift}]`)).includes('६.५'), 'saved ६.५ L on today\'s card');
+  ok(!!(await page.$('[data-saved-banner]')) && !(await page.$('[data-save]')), 'after saving: green banner replaces the button');
+  await click('[data-step="+100"]');
+  ok((await text('[data-save]')).includes('सच्याउनुहोस्'), 'changing the value brings back the सच्याउनुहोस् button');
+  await click('[data-step="-100"]');
+  ok(!!(await page.$('[data-saved-banner]')), 'back to the saved value: banner again');
 
   // Rate screen: no default rates, then set Rs 80/L.
   await click('[data-tab=rates]');
-  ok((await text('h1')) === 'आफ्नो डेरीको दर राख्नुहोस्', 'rate screen title');
-  ok((await text('main')).includes('अहिलेसम्म कुनै दर राखेको छैन'), 'no default rates shipped');
+  ok((await text('h1')) === 'डेरीको दूधको भाउ', 'rate screen title');
+  ok((await text('main')).includes('अहिलेसम्म कुनै भाउ टिपेको छैन'), 'no default rates shipped');
   ok(!(await page.$('[name=fatRate]')), 'fat/SNF hidden until enabled');
   await type('[name=perLitre]', '80');
   await click('[data-add-rate]');
@@ -61,10 +65,22 @@ try {
   ok((await text('[data-expected]')) === 'रु ५२०', 'shows रु ५२०');
   await type('[name=paid]', '500');
   await click('[data-save-paid]');
-  ok((await text('.diff')).includes('रु २० कम दियो'), 'difference highlighted: रु २० कम दियो');
-  await wait(2800); // let the toast fade for clean screenshots
+  ok((await text('.diff')).includes('रु २० कम आयो'), 'difference highlighted: रु २० कम आयो');
+  ok((await page.$$('[data-daytable] tbody tr')).length >= 1, 'day-by-day table present');
+  // Clearing the payment removes it.
+  await type('[name=paid]', '');
+  await page.$eval('[name=paid]', (el) => { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await click('[data-save-paid]');
+  ok(!(await page.$('.diff')) && (await text('main')).includes('अझै टिपेको छैन'), 'clearing the payment removes it');
+  await type('[name=paid]', '500');
+  await click('[data-save-paid]');
+  await wait(6200); // let the toast fade for clean screenshots
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: 'docs/hisab.png' });
+  if (shots) await page.screenshot({ path: 'docs/hisab.png' });
+  if (shots) {
+    await page.$eval('[data-daytable]', (el) => el.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: 'docs/table.png' });
+  }
 
   await click('[data-share]');
   await page.waitForSelector('[data-share-text]');
@@ -74,11 +90,11 @@ try {
 
   await click('[data-tab=month]');
   await wait(300);
-  await page.screenshot({ path: 'docs/month.png' });
+  if (shots) await page.screenshot({ path: 'docs/month.png' });
   await click('[data-tab=today]');
   await wait(300);
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: 'docs/screenshot.png' });
+  if (shots) await page.screenshot({ path: 'docs/screenshot.png' });
 
   // Offline reload.
   await page.setOfflineMode(true);
@@ -90,7 +106,24 @@ try {
   ok(Number(await page.$eval('[data-expected]', (e) => e.getAttribute('data-expected'))) === 52000, 'offline reload: period total still रु ५२०');
   await page.setOfflineMode(false);
 
+  // Large text: a two-digit value must not be clipped in the litre box.
+  await click('[data-tab=today]');
+  await click('.chip');
+  await type('#litres', '१२.५');
+  const fits = await page.$eval('#litres', (el) => el.scrollWidth <= el.clientWidth + 1);
+  ok(fits, `large text: १२.५ fits the litre box at ${W}px`);
+  await page.screenshot({ path: `/tmp/dk-big-${W}.png` });
+
   ok(errors.length === 0, `zero console errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
+  await ctx.close();
+}
+
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--headless=new', '--no-sandbox'] });
+try {
+  for (const [w, h, shots] of [[390, 844, true], [360, 800, false]]) {
+    console.log(`\n— ${w}×${h} —`);
+    await run(w, h, shots);
+  }
 } catch (e) {
   console.error(e);
   failed++;
