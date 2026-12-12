@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  formatInt, formatLitres, formatMoney, formatTenths, groupLakh, litresToMl, parseNumber, rupeesToPaisa, toDevanagari,
+  parseDecimal, formatInt, formatLitres, formatMoney, formatTenths, groupLakh, litresToMl, parseNumber, rupeesToPaisa, toDevanagari,
 } from '../src/core/format';
 
 describe('format', () => {
@@ -32,6 +32,15 @@ describe('format', () => {
     expect(formatLitres(1234500, 'en')).toBe('1,234.5');
     expect(formatTenths(65, 'ne')).toBe('६.५');
     expect(formatTenths(80, 'en')).toBe('8');
+  });
+  it('a comma in litres is a decimal mark, not thousands (6,5 L is not 65 L)', () => {
+    expect(parseDecimal('6,5')).toBe(6.5);
+    expect(parseDecimal('६,५')).toBe(6.5);
+    expect(parseDecimal('6.5')).toBe(6.5);
+    expect(parseDecimal('12')).toBe(12);
+    expect(parseDecimal('6,5,1')).toBeNaN();
+    expect(parseDecimal('6,5.1')).toBeNaN();
+    expect(litresToMl('6,5')).toBe(6500);
   });
   it('parses Latin and Devanagari input', () => {
     expect(parseNumber('६.५')).toBe(6.5);

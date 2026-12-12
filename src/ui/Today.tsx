@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { addDays } from '../core/bs';
-import { digits, formatLitres, formatTenths, parseNumber, toLatinDigits } from '../core/format';
+import { digits, formatLitres, formatTenths, parseDecimal, toLatinDigits } from '../core/format';
 import { entryKey, indexEntries, lastSameShift, MAX_ML, stepDown, stepUp } from '../core/milk';
 import type { Entry, Shift } from '../core/types';
 import { useLang } from './ctx';
@@ -57,7 +57,7 @@ export function Today({ date, setDate, today, nowShift, children }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, shift, existing?.updatedAt, data.entries.length === 0]);
 
-  const ml = Math.round(parseNumber(draft) * 1000);
+  const ml = Math.round(parseDecimal(draft) * 1000);
   const valid = Number.isFinite(ml) && ml >= 0 && ml <= MAX_ML;
   const shiftName = t(shift);
   const neverLogged = data.entries.length === 0;
@@ -70,7 +70,7 @@ export function Today({ date, setDate, today, nowShift, children }: Props) {
 
   const pct = (s: string): number | null | undefined => {
     if (!s.trim()) return null;
-    const n = parseNumber(s);
+    const n = parseDecimal(s);
     if (!Number.isFinite(n) || n < 0 || n > 20) return undefined;
     return Math.round(n * 10);
   };

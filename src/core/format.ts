@@ -75,12 +75,23 @@ export function parseNumber(input: string): number {
   return Number(s);
 }
 
+/**
+ * Parse a small decimal the farmer typed (litres, fat %, SNF %). A single comma is a
+ * decimal mark here ("6,5" = 6.5 L, as many Android keyboards type it), never a thousands
+ * separator: no milking is in the thousands of litres.
+ */
+export function parseDecimal(input: string): number {
+  const s = toLatinDigits(input).trim();
+  if ((s.match(/,/g) ?? []).length > 1) return NaN;
+  return parseNumber(s.replace(',', '.'));
+}
+
 export function rupeesToPaisa(input: string): number {
   const n = parseNumber(input);
   return Number.isFinite(n) ? Math.round(n * 100) : NaN;
 }
 
 export function litresToMl(input: string): number {
-  const n = parseNumber(input);
+  const n = parseDecimal(input);
   return Number.isFinite(n) ? Math.round(n * 1000) : NaN;
 }
