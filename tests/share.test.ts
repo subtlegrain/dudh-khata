@@ -13,7 +13,7 @@ describe('share text', () => {
     const txt = shareText(base, 'मङ्सिर १–१५, २०८२', ['रु ८० प्रति लिटर'], 'ne', (k, v) => translate('ne', k, v));
     expect(txt).toContain('डेरीले दिनुपर्ने: रु १८,४२०');
     expect(txt).toContain('डेरीले दिएको: रु १८,०००');
-    expect(txt).toContain('फरक: रु ४२० कम दियो');
+    expect(txt).toContain('फरक: रु ४२० कम आयो');
     expect(txt).toContain('दूध: २३०.५ लिटर (३० पटक)');
     expect(txt).toContain('खुद आम्दानी: रु १३,८००');
     expect(txt).not.toMatch(/[{}]/);

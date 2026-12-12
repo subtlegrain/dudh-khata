@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import { digits, formatInt, formatLitres, formatMoney, rupeesToPaisa, toLatinDigits } from '../core/format';
 import { nextPeriod, periodOf, prevPeriod, type Period } from '../core/periods';
-import { summarize } from '../core/summary';
+import { dayRows, diffKind, summarize, type DayRow } from '../core/summary';
+import type { Data } from '../core/types';
 import type { Shift } from '../core/types';
 import { useLang } from './ctx';
 import { fullBs, periodLabel } from './dates';
 import { IconCheck, IconLeft, IconRight, IconSack, IconTrash } from './icons';
 import { rateLine } from './rateText';
-import { removeFeed, saveFeed, savePayment, uid, useData } from './store';
+import { removeFeed, removePayment, saveFeed, savePayment, uid, useData } from './store';
 import { toast } from './Toast';
 import type { ComponentChildren } from 'preact';
 
@@ -15,29 +16,46 @@ interface Props {
   today: string;
   nowShift: Shift;
   goRates: () => void;
+  goBackup: () => void;
   shareSlot?: (p: Period) => ComponentChildren;
 }
 
 export function DiffBadge({ diff }: { diff: number }) {
   const { t, lang } = useLang();
   const amt = formatMoney(Math.abs(diff), lang, false);
-  if (diff === 0) return <p class="diff ok" data-diff="0">{t('diffMatch')} <IconCheck /></p>;
-  return diff < 0
-    ? <p class="diff short" data-diff={diff}>{t('diffShort', { amt })}</p>
+  const k = diffKind(diff);
+  if (k === 'match') return <p class="diff ok" data-diff={diff}>{t('diffMatch')} <IconCheck /></p>;
+  return k === 'short'
+    ? <><p class="diff short" data-diff={diff}>{t('diffShort', { amt })}</p><p class="muted small">{t('diffHint')}</p></>
     : <p class="diff over" data-diff={diff}>{t('diffOver', { amt })}</p>;
 }
 
-export function Hisab({ today, nowShift, goRates, shareSlot }: Props) {
+/**
+ * Which period to open on. Right after a period ends the farmer is waiting for that
+ * payment, so open the previous period while it has milk and no payment yet.
+ */
+function startPeriod(data: Data, today: string): Period {
+  const cur = periodOf(today, data.settings.periodType);
+  const prev = prevPeriod(cur);
+  const hasMilk = data.entries.some((e) => e.date >= prev.start && e.date <= prev.end);
+  const paid = data.payments.some((x) => x.period === prev.key);
+  return hasMilk && !paid ? prev : cur;
+}
+
+export function Hisab({ today, nowShift, goRates, goBackup, shareSlot }: Props) {
   const { t, lang } = useLang();
   const { data } = useData();
-  const [p, setP] = useState(() => periodOf(today, data.settings.periodType));
-  useEffect(() => { setP(periodOf(today, data.settings.periodType)); }, [data.settings.periodType]);
+  const [p, setP] = useState(() => startPeriod(data, today));
+  useEffect(() => { setP(startPeriod(data, today)); }, [data.settings.periodType]);
   const s = summarize(data, p, today, nowShift);
   const [paid, setPaid] = useState('');
   const [feedAmt, setFeedAmt] = useState('');
   const [feedNote, setFeedNote] = useState('');
   const [err, setErr] = useState('');
-  useEffect(() => { setPaid(s.paid != null ? String(s.paid / 100) : ''); setErr(''); }, [p.key, s.paid]);
+  const [paidErr, setPaidErr] = useState('');
+  useEffect(() => { setPaid(s.paid != null ? String(s.paid / 100) : ''); setPaidErr(''); }, [p.key, s.paid]);
+  const rows = dayRows(data, p, today, nowShift);
+  const ongoing = today <= p.end;
 
   const feeds = data.feeds.filter((f) => f.date >= p.start && f.date <= p.end).sort((a, b) => (a.date < b.date ? -1 : 1));
   const feedDate = today >= p.start && today <= p.end ? today : p.end;
@@ -45,15 +63,20 @@ export function Hisab({ today, nowShift, goRates, shareSlot }: Props) {
 
   const onPaid = (e: Event) => {
     e.preventDefault();
+    if (!paid.trim()) {
+      if (s.paid != null) { removePayment(p.key); toast(t('deleted')); }
+      return;
+    }
     const v = rupeesToPaisa(paid);
-    if (!(v >= 0)) { setErr(t('invalidRate')); return; }
+    if (!(v >= 0)) { setPaidErr(t('invalidAmount')); return; }
     savePayment({ period: p.key, paisa: v, updatedAt: Date.now() });
-    toast(t('saved'));
+    setPaidErr('');
+    toast(t('paidSaved'), { label: t('goBackup'), run: goBackup });
   };
   const onFeed = (e: Event) => {
     e.preventDefault();
     const v = rupeesToPaisa(feedAmt);
-    if (!(v > 0)) { setErr(t('invalidRate')); return; }
+    if (!(v > 0)) { setErr(t('invalidAmount')); return; }
     saveFeed({ id: uid(), date: feedDate, paisa: v, note: feedNote.trim() });
     setFeedAmt(''); setFeedNote(''); setErr('');
     toast(t('saved'));
@@ -86,17 +109,23 @@ export function Hisab({ today, nowShift, goRates, shareSlot }: Props) {
       {data.rates.length === 0 && (
         <div class="hint row"><span>{t('noRateHint')}</span><button class="btn primary" onClick={goRates}>{t('setRateNow')}</button></div>
       )}
-      {s.unpriced > 0 && data.rates.length > 0 && <p class="warn">{t('unpriced', { n: formatInt(s.unpriced, lang) })}</p>}
+      {s.unpriced > 0 && data.rates.length > 0 && (
+        <div class="warn row"><span>{t('unpriced', { n: formatInt(s.unpriced, lang) })}</span><button class="btn primary" onClick={goRates}>{t('setRateNow')}</button></div>
+      )}
 
-      <form class="card" onSubmit={onPaid}>
+      <form class="card" onSubmit={onPaid} data-paid-form>
+        {ongoing && <p class="muted small">{t('periodOngoing')}</p>}
         <label class="field">{t('paidInputLabel')}
           <input inputMode="decimal" name="paid" value={digits(paid, lang)} onInput={(e) => setPaid(toLatinDigits((e.currentTarget as HTMLInputElement).value))} />
         </label>
         {s.paid == null && <p class="muted small">{t('notPaidYet')}</p>}
+        {paidErr && <p class="err" role="alert">{paidErr}</p>}
         <button class="btn primary block" type="submit" data-save-paid><IconCheck />{t('savePaid')}</button>
       </form>
 
       {shareSlot?.(p)}
+
+      {rows.length > 0 && <DayTable rows={rows} />}
 
       {s.rateSpans.length > 0 && (
         <div class="card">
@@ -141,6 +170,32 @@ export function Hisab({ today, nowShift, goRates, shareSlot }: Props) {
         <p class="muted small">{t(s.netFromPaid ? 'netBasisPaid' : 'netBasisExpected')}</p>
       </div>
     </>
+  );
+}
+
+/** गते | बिहान | बेलुका | रु: the same layout as the co-op's handwritten card. */
+export function DayTable({ rows }: { rows: DayRow[] }) {
+  const { t, lang } = useLang();
+  const cell = (ml: number | null, missed: boolean) =>
+    ml == null ? <td class={missed ? 'missed' : 'none'}>{missed ? '✗' : '–'}</td> : <td>{formatLitres(ml, lang)}</td>;
+  const tot = rows.reduce((a, r) => ({ am: a.am + (r.am ?? 0), pm: a.pm + (r.pm ?? 0), rs: a.rs + (r.paisa ?? 0) }), { am: 0, pm: 0, rs: 0 });
+  return (
+    <div class="card">
+      <h2>{t('tableTitle')}</h2>
+      <table class="daytable" data-daytable>
+        <thead><tr><th scope="col">{t('colDay')}</th><th scope="col">{t('am')}</th><th scope="col">{t('pm')}</th><th scope="col">{t('colRs')}</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.date}>
+              <th scope="row">{digits(r.bsDay, lang)}</th>
+              {cell(r.am, r.amMissed)}{cell(r.pm, r.pmMissed)}
+              <td class={r.unpriced ? 'missed' : ''}>{r.paisa == null ? (r.unpriced ? '?' : '–') : formatMoney(r.paisa, lang, false)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot><tr><th scope="row">{t('tableTotal')}</th><td>{formatLitres(tot.am, lang)}</td><td>{formatLitres(tot.pm, lang)}</td><td>{formatMoney(tot.rs, lang, false)}</td></tr></tfoot>
+      </table>
+    </div>
   );
 }
 
