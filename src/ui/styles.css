@@ -159,3 +159,29 @@ textarea { padding: 10px 14px; min-height: 96px; width: 100%; font-size: .9rem; 
 .center { text-align: center; }
 .hint { background: var(--sun-soft); border-radius: 10px; padding: 10px 12px; font-weight: 600; text-align: center; }
 .warn { background: var(--red-soft); color: var(--red); border-radius: 10px; padding: 10px 12px; font-weight: 600; }
+
+/* month grid */
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.wd { text-align: center; font-size: .75rem; font-weight: 700; color: var(--muted); }
+.cell {
+  min-height: 52px; border-radius: 10px; border: 2px solid transparent; background: #fff; padding: 2px 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+}
+.cell.blank { background: none; }
+.cell .num { font-weight: 700; font-size: .95rem; line-height: 1; }
+.cell.today { border-color: var(--green); }
+.cell.hasmiss { background: var(--red-soft); }
+.cell:disabled { opacity: .4; }
+.dots { display: flex; gap: 4px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 2px solid transparent; }
+.dot.open { border-color: var(--line); }
+.dot.done.am { background: var(--sun); border-color: var(--sun); }
+.dot.done.pm { background: var(--dusk); border-color: var(--dusk); }
+.dot.zero { border-color: var(--muted); background: repeating-linear-gradient(45deg, var(--muted) 0 2px, transparent 2px 4px); }
+.dot.missed { border-color: var(--red); background: #fff; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.stats { flex-direction: row; }
+.stats > div { flex: 1; display: flex; flex-direction: column; }
+.stats strong { font-size: 1.4rem; }
+.stats .bad strong { color: var(--red); }
