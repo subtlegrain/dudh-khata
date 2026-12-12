@@ -32,9 +32,17 @@ export function App() {
   const [lastToday, setLastToday] = useState(today);
   if (lastToday !== today) { setLastToday(today); if (date === lastToday) setDate(today); }
   applyDocPrefs(lang, big);
-  const ctx = useMemo(() => ({ lang, t: (k: Parameters<typeof translate>[1], v?: Record<string, string | number>) => translate(lang, k, v) }), [lang]);
+  const ctx = useMemo(() => ({
+    lang,
+    t: (k: Parameters<typeof translate>[1], v?: Record<string, string | number>) => translate(lang, k, v),
+    setLang: (l: Lang) => { setLang(l); saveLang(l); },
+  }), [lang]);
   const t = ctx.t;
   const go = (x: Tab) => { setTab(x); window.scrollTo(0, 0); };
+  const goBackup = () => {
+    setTab('rates');
+    setTimeout(() => document.getElementById('backup')?.scrollIntoView({ block: 'start' }), 50);
+  };
 
   const nav: [Tab, () => preact.JSX.Element, Parameters<typeof translate>[1]][] = [
     ['today', IconToday, 'navToday'],
@@ -49,13 +57,12 @@ export function App() {
         <header class="top">
           <div class="brand"><IconCan />{t('appName')}</div>
           <button class="chip" aria-pressed={big} aria-label={t('bigText')} onClick={() => { setBig(!big); saveBig(!big); }}>{t('bigTextShort')}</button>
-          <button class="chip" aria-label={t('langToggle')} lang={lang === 'ne' ? 'en' : 'ne'} onClick={() => { const l = lang === 'ne' ? 'en' : 'ne'; setLang(l); saveLang(l); }}>{t('langToggleShort')}</button>
         </header>
         <main class="page" id="main" data-ready={ready ? '1' : '0'}>
           {!persistent && <p class="warn" role="alert">{t('storageWarn')}</p>}
           {ready && tab === 'today' && <Today date={date} setDate={setDate} today={today} nowShift={nowShift}><PeriodMini today={today} nowShift={nowShift} onOpen={() => go('hisab')} /></Today>}
           {ready && tab === 'month' && <Month today={today} nowShift={nowShift} openDay={(d) => { setDate(d); setTab('today'); window.scrollTo(0, 0); }} />}
-          {ready && tab === 'hisab' && <Hisab today={today} nowShift={nowShift} goRates={() => go('rates')} shareSlot={(p) => <ShareButton period={p} today={today} nowShift={nowShift} />} />}
+          {ready && tab === 'hisab' && <Hisab today={today} nowShift={nowShift} goRates={() => go('rates')} goBackup={goBackup} shareSlot={(p) => <ShareButton period={p} today={today} nowShift={nowShift} />} />}
           {ready && tab === 'rates' && <Rates today={today}><Backup today={today} /></Rates>}
         </main>
         <ToastHost />

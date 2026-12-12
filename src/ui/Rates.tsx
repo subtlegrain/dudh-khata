@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { digits, rupeesToPaisa, toLatinDigits } from '../core/format';
 import { sortRates } from '../core/pricing';
+import { firstEntryDate } from '../core/milk';
 import type { PeriodType, Rate } from '../core/types';
 import { BsDatePicker } from './BsDatePicker';
 import { useLang } from './ctx';
@@ -12,10 +13,11 @@ import { toast } from './Toast';
 import type { ComponentChildren } from 'preact';
 
 export function Rates({ today, children }: { today: string; children?: ComponentChildren }) {
-  const { t, lang } = useLang();
+  const { t, lang, setLang } = useLang();
   const { data } = useData();
   const s = data.settings;
-  const [from, setFrom] = useState(today);
+  // The first rate usually has to cover milk already logged, so start it at the first entry.
+  const [from, setFrom] = useState(() => (data.rates.length === 0 ? firstEntryDate(data.entries) ?? today : today));
   const [mode, setMode] = useState<Rate['mode']>('flat');
   const [perLitre, setPerLitre] = useState('');
   const [fatRate, setFatRate] = useState('');
@@ -82,6 +84,13 @@ export function Rates({ today, children }: { today: string; children?: Component
       </div>
 
       <h2>{t('settingsTitle')}</h2>
+      <div class="card">
+        <p><strong>{t('language')}</strong></p>
+        <div class="seg">
+          <button type="button" class="plain" lang="ne" aria-pressed={lang === 'ne'} onClick={() => setLang('ne')} data-lang="ne">{t('langNe')}</button>
+          <button type="button" class="plain" lang="en" aria-pressed={lang === 'en'} onClick={() => setLang('en')} data-lang="en">{t('langEn')}</button>
+        </div>
+      </div>
       <div class="card">
         <p><strong>{t('periodType')}</strong></p>
         <div class="seg">
