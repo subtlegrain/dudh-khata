@@ -62,7 +62,7 @@ export function Backup({ today }: { today: string }) {
     <div class="card">
       <h2>{t('backupTitle')}</h2>
       <p class="muted small">{t('backupIntro')}</p>
-      <div class="row">
+      <div class="stack">
         <button class="btn" onClick={exportFile} data-export><IconDown />{t('exportFile')}</button>
         <button class="btn" onClick={() => fileRef.current?.click()}><IconUp />{t('importFile')}</button>
       </div>
