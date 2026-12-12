@@ -12,11 +12,16 @@ export function autoShift(now: Date): Shift {
 }
 
 /** + goes to the next 0.5 L mark, − to the previous one (6.3 → 6.5 / 6.0). */
-export function stepUp(ml: number): number {
-  return Math.min(MAX_ML, Math.floor(ml / STEP_ML) * STEP_ML + STEP_ML);
+export function stepUp(ml: number, step = STEP_ML): number {
+  return Math.min(MAX_ML, Math.max(0, Math.floor(ml / step) * step + step));
 }
-export function stepDown(ml: number): number {
-  return Math.max(0, Math.ceil(ml / STEP_ML) * STEP_ML - STEP_ML);
+export function stepDown(ml: number, step = STEP_ML): number {
+  return Math.max(0, Math.min(MAX_ML, Math.ceil(ml / step) * step - step));
+}
+
+/** A value over twice the last same-shift milking is probably a typo (65 for 6.5). */
+export function looksTooBig(ml: number, prevMl: number | undefined): boolean {
+  return prevMl != null && prevMl > 0 && ml > 2 * prevMl;
 }
 
 export function indexEntries(entries: Entry[]): Map<string, Entry> {
