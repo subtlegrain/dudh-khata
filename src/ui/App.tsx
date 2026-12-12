@@ -1,9 +1,15 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { isoOfDate } from '../core/bs';
+import { autoShift } from '../core/milk';
 import type { Lang } from '../core/format';
 import { translate } from '../i18n/t';
 import { LangContext } from './ctx';
 import { IconCan, IconCal, IconLedger, IconTag, IconToday } from './icons';
 import { applyDocPrefs, loadBig, loadLang, saveBig, saveLang } from './prefs';
+import { init, useData } from './store';
+import { Today } from './Today';
+import { ToastHost } from './Toast';
+import { useNow } from './useNow';
 
 export type Tab = 'today' | 'month' | 'hisab' | 'rates';
 
@@ -11,6 +17,15 @@ export function App() {
   const [lang, setLang] = useState<Lang>(loadLang);
   const [big, setBig] = useState<boolean>(loadBig);
   const [tab, setTab] = useState<Tab>('today');
+  const now = useNow();
+  const today = isoOfDate(now);
+  const nowShift = autoShift(now);
+  const [date, setDate] = useState(today);
+  const { ready, persistent } = useData();
+  useEffect(() => { void init(); }, []);
+  // When the day rolls over while the app is open, follow it.
+  const [lastToday, setLastToday] = useState(today);
+  if (lastToday !== today) { setLastToday(today); if (date === lastToday) setDate(today); }
   applyDocPrefs(lang, big);
   const ctx = useMemo(() => ({ lang, t: (k: Parameters<typeof translate>[1], v?: Record<string, string | number>) => translate(lang, k, v) }), [lang]);
   const t = ctx.t;
@@ -30,10 +45,14 @@ export function App() {
           <button class="chip" aria-pressed={big} aria-label={t('bigText')} onClick={() => { setBig(!big); saveBig(!big); }}>{t('bigTextShort')}</button>
           <button class="chip" aria-label={t('langToggle')} lang={lang === 'ne' ? 'en' : 'ne'} onClick={() => { const l = lang === 'ne' ? 'en' : 'ne'; setLang(l); saveLang(l); }}>{t('langToggleShort')}</button>
         </header>
-        <main class="page" id="main">{t(nav.find((n) => n[0] === tab)![2])}</main>
+        <main class="page" id="main" data-ready={ready ? '1' : '0'}>
+          {!persistent && <p class="warn" role="alert">{t('storageWarn')}</p>}
+          {ready && tab === 'today' && <Today date={date} setDate={setDate} today={today} nowShift={nowShift} />}
+        </main>
+        <ToastHost />
         <nav class="nav">
           {nav.map(([id, Icon, key]) => (
-            <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)} data-tab={id}>
+            <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => { setTab(id); window.scrollTo(0, 0); }} data-tab={id}>
               <Icon />{t(key)}
             </button>
           ))}
